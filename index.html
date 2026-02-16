@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DevStore Code Studio</title>
+    
+    <!-- Google Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@48,400,1,0" />
+    
+    <style>
+        * { box-sizing: border-box; tap-highlight-color: transparent; }
+        ::selection { background: #6c5ce7; color: white; }
+        
+        body {
+            -webkit-user-select: none; user-select: none; /* UI Copy Protection */
+            margin: 0; font-family: 'Poppins', sans-serif; 
+            background: var(--bg-body); color: var(--text-main); 
+            height: 100vh; overflow: hidden; display: flex; flex-direction: column; 
+            transition: background 0.3s, color 0.3s;
+        }
+        /* Allow selection in editor */
+        input, textarea, #sourceCode {
+            -webkit-user-select: text !important; user-select: text !important;
+        }
+        
+        /* THEME VARIABLES */
+        :root {
+            --bg-body: #0f0f12;
+            --bg-card: #1b1b22;
+            --bg-input: #272730;
+            --text-main: #ffffff;
+            --text-sub: #a0a0b0;
+            --border-color: #2f2f38;
+            --primary: #6c5ce7;
+            --verified-color: #00b894;
+            --star-inactive: #3d3d45;
+            --star-active: #fdcb6e;
+        }
+        body.light-mode {
+            --bg-body: #f4f5f9;
+            --bg-card: #ffffff;
+            --bg-input: #eef2f5;
+            --text-main: #2d3436;
+            --text-sub: #636e72;
+            --border-color: #dfe6e9;
+            --star-inactive: #b2bec3;
+        }
+
+        /* --- INITIAL BOOT LOADER --- */
+        #bootLoader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0f0f12; z-index: 10000;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 0.5s ease;
+        }
+        .boot-logo { font-size: 40px; font-weight: bold; color: var(--primary); margin-bottom: 20px; animation: pulse 2s infinite; }
+        .boot-bar { width: 200px; height: 4px; background: #333; border-radius: 2px; overflow: hidden; }
+        .boot-progress { width: 100%; height: 100%; background: var(--primary); animation: loadBar 2s ease-in-out infinite; transform-origin: left; }
+        @keyframes loadBar { 0% { transform: scaleX(0); } 50% { transform: scaleX(0.7); } 100% { transform: scaleX(1); opacity: 0; } }
+        @keyframes pulse { 0% { opacity: 0.8; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.05); } 100% { opacity: 0.8; transform: scale(0.95); } }
+
+        /* UTILS */
+        #toastBox {
+            visibility: hidden; min-width: 280px; background-color: #2d3436; color: #fff;
+            text-align: center; border-radius: 50px; padding: 12px 20px; position: fixed; z-index: 9999;
+            left: 50%; transform: translateX(-50%); top: 30px; font-size: 14px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4); opacity: 0; transition: opacity 0.5s, top 0.5s;
+            display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #444;
+        }
+        #toastBox.show { visibility: visible; opacity: 1; top: 50px; }
+        
+        .verified-badge { color: #0984e3; font-size: 16px; margin-left: 4px; vertical-align: middle; display: inline-flex; align-items: center; }
+
+        /* LOADING & OFFLINE */
+        #loadingOverlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-body); z-index: 8000; justify-content: center; align-items: center; flex-direction: column;
+        }
+        .spinner {
+            border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid var(--primary); border-radius: 50%;
+            width: 45px; height: 45px; animation: spin 0.8s linear infinite; margin-bottom: 10px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        #offlineOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-body); z-index: 99999; justify-content: center; align-items: center; flex-direction: column; }
+        .offline-icon { font-size: 60px; color: #ff7675; margin-bottom: 20px; }
+
+        /* AUTH */
+        #authPage { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0f0f1a; z-index: 1000; flex-direction: column; justify-content: center; align-items: center; padding: 30px; }
+        .auth-card { width: 100%; max-width: 350px; text-align: center; }
+        .auth-title { font-size: 28px; font-weight: bold; margin-bottom: 30px; color: var(--primary); }
+        .auth-input { width: 100%; padding: 15px; margin-bottom: 15px; background: #2d2d3a; border: 1px solid #444; border-radius: 8px; color: white; outline: none; }
+        .auth-btn { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; margin-bottom: 10px; transition: 0.3s; }
+        .toggle-text { color: #a29bfe; cursor: pointer; font-size: 14px; margin-top: 10px; }
+
+        /* LAYOUT */
+        #mainApp { display: none; flex: 1; flex-direction: column; height: 100%; }
+        .page-content { flex: 1; overflow-y: auto; padding-bottom: 80px; position: relative; }
+        .page-view { display: none; padding: 20px; animation: fadeIn 0.2s; } 
+        .active-view { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* HEADER & SLIDER */
+        .view-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .search-btn-icon { background: var(--bg-input); width: 40px; height: 40px; border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; color: var(--text-main); }
+        .slider-wrapper { width: 100%; height: 180px; overflow: hidden; border-radius: 12px; margin-bottom: 25px; position: relative; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .banner-container { display: flex; height: 100%; width: 100%; overflow-x: scroll; scroll-behavior: smooth; scroll-snap-type: x mandatory; -ms-overflow-style: none; scrollbar-width: none; }
+        .banner-container::-webkit-scrollbar { display: none; }
+        .banner-item { min-width: 100%; height: 100%; object-fit: cover; scroll-snap-align: center; background: var(--bg-input); }
+        .slider-dots { position: absolute; bottom: 10px; left: 0; width: 100%; display: flex; justify-content: center; gap: 6px; z-index: 5; }
+        .dot { width: 8px; height: 8px; background: rgba(255,255,255,0.4); border-radius: 50%; transition: 0.3s; }
+        .dot.active { background: #fff; width: 20px; border-radius: 4px; }
+
+        /* CARDS */
+        .store-card { background: var(--bg-card); border-radius: 12px; padding: 15px; margin-bottom: 15px; display: flex; align-items: center; border: 1px solid var(--border-color); box-shadow: 0 2px 5px rgba(0,0,0,0.05); transition: transform 0.2s; cursor: pointer; }
+        .store-card:active { transform: scale(0.98); }
+        .store-icon { width: 55px; height: 55px; border-radius: 12px; object-fit: cover; background: #333; margin-right: 15px; flex-shrink: 0; }
+        .store-info { flex: 1; min-width: 0; }
+        .store-title { font-size: 16px; font-weight: 600; color: var(--text-main); margin-bottom: 4px; }
+        .store-desc { font-size: 12px; color: var(--text-sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 4px; }
+        .rating-badge-sm { font-size: 10px; background: rgba(253, 203, 110, 0.2); color: #fdcb6e; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+
+        /* PROFILE */
+        .profile-container { position: relative; margin-bottom: 20px; overflow: hidden; border-radius: 0 0 20px 20px; background: var(--bg-card); padding-bottom: 20px; border-bottom: 1px solid var(--border-color); }
+        .profile-banner-img { width: 100%; height: 160px; object-fit: cover; background: #333; }
+        .profile-header-content { display: flex; flex-direction: column; align-items: center; margin-top: -60px; position: relative; z-index: 2; }
+        .profile-pic { width: 110px; height: 110px; border-radius: 50%; background: #333; object-fit: cover; border: 4px solid var(--bg-card); margin-bottom: 10px; }
+        .profile-name { font-size: 22px; font-weight: 700; margin-bottom: 2px; color: var(--text-main); }
+        .profile-bio { font-size: 13px; color: var(--text-sub); text-align: center; max-width: 85%; line-height: 1.4; margin-bottom: 15px; }
+        .profile-stats-row { display: flex; gap: 20px; margin-bottom: 15px; }
+        .p-stat { text-align: center; }
+        .p-stat-val { font-size: 16px; font-weight: bold; color: var(--text-main); }
+        .p-stat-lbl { font-size: 11px; color: var(--text-sub); }
+        .btn-edit-pro { background: var(--primary); color: white; border: none; padding: 8px 20px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 10px rgba(108, 92, 231, 0.3); display: flex; align-items: center; gap: 5px; }
+        .settings-icon-float { position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.5); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; backdrop-filter: blur(5px); z-index: 10; }
+
+        /* NAV & OTHERS */
+        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; height: 65px; background: var(--bg-card); display: flex; justify-content: space-around; align-items: center; border-top: 1px solid var(--border-color); z-index: 500; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; color: var(--text-sub); font-size: 12px; cursor: pointer; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item span { font-size: 24px; margin-bottom: 3px; }
+        .fab-create { position: fixed; bottom: 80px; right: 20px; background: var(--primary); color: white; width: 55px; height: 55px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 15px rgba(108, 92, 231, 0.5); cursor: pointer; z-index: 100; }
+
+        /* EDITOR */
+        #codeEditorOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #121212; z-index: 800; display: none; flex-direction: column; }
+        .editor-top-bar { padding: 12px 15px; background: #2d2d3a; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; }
+        .editor-title { font-weight: bold; font-size: 16px; color: white; }
+        .btn-group { display: flex; gap: 10px; }
+        .btn-run-editor { background: linear-gradient(135deg, #00b894, #00cec9); color: white; border: none; padding: 8px 15px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 5px; }
+        .btn-publish { background: #0984e3; color: white; border: none; padding: 8px 12px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px; }
+        .editor-area { flex: 1; width: 100%; background: #1e1e1e; border: none; color: #f8f8f2; padding: 15px; font-family: 'Courier New', monospace; outline: none; resize: none; font-size: 14px; line-height: 1.5; padding-bottom: 60px; /* Space for symbol bar */ }
+
+        /* SYMBOL BAR */
+        .symbol-bar { width: 100%; background: #2d2d3a; border-top: 1px solid #444; display: flex; align-items: center; overflow-x: auto; padding: 8px 5px; gap: 8px; white-space: nowrap; }
+        .symbol-bar::-webkit-scrollbar { display: none; }
+        .symbol-btn { background: #3d3d45; color: #fff; border: 1px solid #555; border-radius: 6px; min-width: 40px; height: 40px; font-family: monospace; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+        .symbol-btn:active { background: var(--primary); border-color: var(--primary); }
+
+        /* APP DETAIL REDESIGNED */
+        #appDetailOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-body); z-index: 900; display: none; flex-direction: column; overflow-y: auto; padding-bottom: 50px; animation: slideUp 0.2s cubic-bezier(0.25, 1, 0.5, 1); }
+        .detail-navbar { padding: 15px; display: flex; align-items: center; background: var(--bg-card); position: sticky; top: 0; z-index: 5; border-bottom: 1px solid var(--border-color); }
+        .btn-back { background: none; border: none; color: var(--text-main); cursor: pointer; padding: 5px; margin-left: -10px; }
+        .detail-header-card { display: flex; flex-direction: column; align-items: center; padding: 25px 20px; background: var(--bg-card); border-bottom: 1px solid var(--border-color); }
+        .detail-icon { width: 100px; height: 100px; border-radius: 22px; object-fit: cover; background: #333; box-shadow: 0 10px 25px rgba(0,0,0,0.2); margin-bottom: 15px; }
+        .detail-title { font-size: 24px; font-weight: 700; text-align: center; color: var(--text-main); margin-bottom: 5px; }
+        .dev-row { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; background: var(--bg-input); padding: 5px 15px 5px 5px; border-radius: 30px; }
+        .dev-mini-pic { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #333; }
+        .dev-name-link { font-size: 13px; font-weight: 600; color: var(--text-main); }
+        .btn-follow-sm { font-size: 11px; color: var(--primary); font-weight: bold; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; }
+        .btn-follow-sm.following { color: var(--text-sub); }
+        .social-actions { display: flex; justify-content: center; gap: 20px; width: 100%; margin: 10px 0; }
+        .social-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-sub); cursor: pointer; min-width: 60px; }
+        .social-btn.active { color: #ff7675; }
+        .social-btn-icon { font-size: 24px; padding: 10px; background: var(--bg-input); border-radius: 50%; transition: 0.2s; }
+        .btn-open-app { width: 90%; background: linear-gradient(90deg, #6c5ce7, #a29bfe); color: white; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 5px 15px rgba(108, 92, 231, 0.4); text-transform: uppercase; letter-spacing: 1px; margin: 10px auto 0 auto; display: block; }
+        .detail-section { padding: 20px; background: var(--bg-card); margin-top: 10px; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); }
+        .section-title { font-size: 16px; font-weight: 700; margin-bottom: 15px; color: var(--text-main); }
+        .detail-desc-text { font-size: 14px; line-height: 1.6; color: var(--text-sub); white-space: pre-wrap; }
+
+        /* RATING TRIGGER */
+        .rating-trigger-box { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; justify-content: center; background: var(--bg-input); padding: 15px; border-radius: 12px; }
+        .trigger-star { color: var(--star-inactive); font-size: 32px; cursor: pointer; transition: transform 0.2s; }
+        .trigger-star:active { transform: scale(1.2); }
+        
+        /* REVIEW MODAL */
+        #reviewModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-body); z-index: 9500; flex-direction: column; animation: slideUp 0.3s; }
+        .review-modal-content { flex: 1; display: flex; flex-direction: column; padding: 20px; overflow-y: auto; }
+        .big-star-display { display: flex; justify-content: center; gap: 8px; margin: 20px 0 30px 0; }
+        .big-star { font-size: 40px; color: var(--star-inactive); transition: color 0.2s, transform 0.2s; cursor: pointer; }
+        .big-star.active { color: var(--star-active); }
+        .tg-input-container { position: relative; background: transparent; border: 2px solid var(--border-color); border-radius: 16px; padding: 2px; margin-bottom: 30px; transition: border-color 0.3s; }
+        .tg-input-container:focus-within { border-color: var(--primary); }
+        .tg-textarea { width: 100%; background: transparent; border: none; color: var(--text-main); font-family: inherit; font-size: 15px; padding: 15px 15px 50px 15px; outline: none; resize: none; min-height: 120px; }
+        .tg-send-btn { position: absolute; bottom: 10px; right: 10px; width: 45px; height: 45px; background: linear-gradient(135deg, #6c5ce7, #a29bfe); border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(108, 92, 231, 0.4); transition: transform 0.2s; }
+        .tg-send-btn:active { transform: scale(0.9); }
+        .review-list { display: flex; flex-direction: column; gap: 15px; padding-bottom: 50px; }
+        .review-item { display: flex; gap: 12px; background: var(--bg-card); padding: 15px; border-radius: 12px; border: 1px solid var(--border-color); }
+        .r-avatar { width: 40px; height: 40px; border-radius: 50%; background: #333; object-fit: cover; flex-shrink: 0; }
+        .r-content { flex: 1; }
+        .r-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+        .r-name { font-size: 14px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 4px; }
+        .r-date { font-size: 11px; color: var(--text-sub); }
+        .r-text { font-size: 13px; color: var(--text-sub); line-height: 1.5; margin-top: 4px; }
+        .r-star-small { font-size: 12px; color: var(--star-active); margin-top: 2px; letter-spacing: 1px; }
+
+        /* PUBLIC DEV PROFILE */
+        #devProfileOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-body); z-index: 9200; display: none; flex-direction: column; overflow-y: auto; animation: slideUp 0.3s cubic-bezier(0.25, 1, 0.5, 1); }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .dev-header-center { display: flex; flex-direction: column; align-items: center; padding-bottom: 20px; background: var(--bg-card); border-radius: 0 0 20px 20px; border-bottom: 1px solid var(--border-color); }
+        .dev-banner-lg { width: 100%; height: 180px; object-fit: cover; background: #333; margin-bottom: -60px; }
+        .dev-profile-pic-lg { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 4px solid var(--bg-card); background: #333; margin-bottom: 10px; position: relative; z-index: 2; }
+        .dev-profile-name-lg { font-size: 24px; font-weight: bold; color: var(--text-main); text-align: center; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .dev-bio-text { font-size: 13px; color: var(--text-sub); text-align: center; padding: 0 30px; margin-top: 5px; line-height: 1.4; margin-bottom: 15px; }
+        .dev-follow-btn-lg { margin-top: 5px; background: var(--primary); color: white; border: none; padding: 8px 30px; border-radius: 20px; font-weight: 600; cursor: pointer; }
+        .dev-follow-btn-lg.active { background: #444; color: #aaa; }
+
+        /* MODALS & OTHERS */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 5500; }
+        .modal-box { background: var(--bg-card); padding: 25px; border-radius: 12px; width: 85%; max-width: 320px; color: var(--text-main); }
+        .modal-input { width: 100%; padding: 10px; margin: 10px 0; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-main); border-radius: 5px; outline: none; }
+        .modal-btn-ok { width: 100%; background: #00b894; padding: 10px; border: none; border-radius: 5px; color: white; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .modern-file-btn { background: var(--bg-input); border: 2px dashed #6c5ce7; color: var(--text-main); padding: 20px; width: 100%; text-align: center; cursor: pointer; margin: 10px 0; border-radius: 12px; font-size: 14px; transition: 0.2s; display: flex; flex-direction: column; align-items: center; gap: 8px; position: relative; }
+        .uploading-overlay { display: none; position: absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); border-radius:10px; justify-content:center; align-items:center; flex-direction:column; color:white; font-size:12px; }
+        .uploading-overlay.show { display: flex; }
+        .mini-spinner { width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-top: 3px solid white; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 5px; }
+        
+        /* Full Screen Modals */
+        .fs-modal { background: var(--bg-body); z-index: 7000; }
+        .fs-modal .modal-box { width: 100%; height: 100%; max-width: 100%; border-radius: 0; background: var(--bg-body); padding: 20px; display: flex; flex-direction: column; justify-content: flex-start; color: var(--text-main); overflow-y: auto; }
+        .edit-header { display: flex; align-items: center; margin-bottom: 30px; }
+        .edit-title { flex: 1; font-size: 20px; font-weight: bold; margin-left: 15px; color: var(--text-main); }
+        .edit-field-group { margin-bottom: 25px; }
+        .edit-label { color: var(--primary); font-size: 13px; font-weight: 600; margin-bottom: 8px; display: block; }
+        .edit-input-lg { width: 100%; padding: 15px; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-main); border-radius: 10px; font-size: 16px; outline: none; }
+        .settings-list { margin-top: 10px; }
+        .setting-item { background: var(--bg-card); padding: 15px; border-radius: 10px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--border-color); cursor: pointer; }
+        .st-left { display: flex; align-items: center; gap: 12px; font-weight: 500; font-size: 16px; }
+        .st-icon { color: var(--primary); }
+        .btn-logout-full { margin-top: auto; width: 100%; padding: 15px; background: rgba(214, 48, 49, 0.1); color: #ff7675; border: 1px solid #d63031; border-radius: 10px; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; }
+        .project-item { background: var(--bg-card); padding: 15px; margin-bottom: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border-color); }
+        .project-name-area { flex: 1; font-weight: 500; cursor: pointer; padding: 5px 0; color: var(--text-main); }
+        .project-edit-icon { padding: 10px; color: var(--primary); cursor: pointer; border-radius: 50%; }
+
+        /* --- REDESIGNED PROJECT OPTIONS MODAL --- */
+        .opt-card-body { text-align: center; }
+        .opt-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .opt-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; border-radius: 15px; border: none; color: white; font-weight: 600; cursor: pointer; transition: transform 0.2s; }
+        .opt-btn:active { transform: scale(0.95); }
+        .opt-btn-rename { background: linear-gradient(135deg, #0984e3, #74b9ff); box-shadow: 0 5px 15px rgba(9, 132, 227, 0.4); }
+        .opt-btn-delete { background: linear-gradient(135deg, #d63031, #ff7675); box-shadow: 0 5px 15px rgba(214, 48, 49, 0.4); }
+        .opt-btn .material-icons { font-size: 28px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 50%; }
+
+        /* SEARCH OVERLAY */
+        .search-overlay-full { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-body); z-index: 9100; display: none; flex-direction: column; animation: slideUp 0.3s; }
+        .search-bar-container { padding: 15px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border-color); background: var(--bg-card); }
+        .search-input { flex: 1; padding: 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-main); border-radius: 8px; outline: none; font-size: 16px; }
+        .search-results-area { flex: 1; overflow-y: auto; padding: 15px; }
+
+        /* PREVIEW */
+        #previewOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 9500; }
+        #previewFrame { width: 100%; height: 100%; border: none; }
+        .close-fab { position: absolute; top: 15px; right: 15px; background: #d63031; color: white; width: 40px; height: 40px; border-radius: 50%; border: none; display: flex; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.3); }
+
+        /* === UPDATE SYSTEM STYLES === */
+        .update-popup-content { text-align: center; display: flex; flex-direction: column; gap: 10px; }
+        .up-title { font-size: 20px; font-weight: bold; color: var(--primary); }
+        .up-version { font-size: 14px; background: var(--bg-input); display: inline-block; padding: 4px 10px; border-radius: 20px; color: var(--text-sub); margin: 0 auto; }
+        .up-desc { font-size: 14px; color: var(--text-sub); margin: 10px 0; max-height: 150px; overflow-y: auto; text-align: left; background: var(--bg-input); padding: 10px; border-radius: 8px; }
+        .btn-update-download { width: 100%; background: linear-gradient(135deg, #00b894, #00cec9); color: white; border: none; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 5px; box-shadow: 0 4px 10px rgba(0, 184, 148, 0.3); }
+        .btn-update-skip { width: 100%; background: none; border: none; color: var(--text-sub); padding: 10px; cursor: pointer; margin-top: 5px; }
+
+        /* Update History Card */
+        .update-card { background: var(--bg-card); border-radius: 12px; padding: 15px; margin-bottom: 15px; border: 1px solid var(--border-color); }
+        .up-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .up-card-title { font-weight: bold; font-size: 16px; color: var(--text-main); }
+        .up-card-ver { font-size: 12px; background: rgba(108, 92, 231, 0.2); color: var(--primary); padding: 3px 8px; border-radius: 6px; }
+        .up-card-desc { font-size: 13px; color: var(--text-sub); line-height: 1.5; margin-bottom: 12px; }
+        .up-card-date { font-size: 11px; color: var(--text-sub); margin-bottom: 5px; text-align: right; }
+        .btn-up-card-dl { width: 100%; background: var(--bg-input); color: var(--primary); border: 1px solid var(--primary); padding: 8px; border-radius: 6px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn-up-card-dl:active { background: var(--primary); color: white; }
+
+        /* === DEVELOPER CONTACT CHAT STYLES === */
+        #devContactModal { display: none; }
+        .chat-container { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-body); }
+        .chat-history { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+        .chat-bubble { max-width: 75%; padding: 12px 15px; border-radius: 18px; font-size: 14px; line-height: 1.5; position: relative; word-wrap: break-word; }
+        
+        .chat-right { align-self: flex-end; background: var(--primary); color: white; border-bottom-right-radius: 4px; box-shadow: 0 2px 5px rgba(108, 92, 231, 0.3); }
+        .chat-left { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-main); border-bottom-left-radius: 4px; }
+        
+        .chat-img-bubble { border-radius: 12px; overflow: hidden; margin-top: 5px; max-width: 100%; display: block; border: 2px solid rgba(255,255,255,0.1); }
+        .chat-time { font-size: 10px; margin-top: 4px; opacity: 0.7; text-align: right; display: block; }
+        
+        .chat-input-area { padding: 10px 15px; background: var(--bg-card); border-top: 1px solid var(--border-color); display: flex; align-items: center; gap: 10px; }
+        .chat-input { flex: 1; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-main); padding: 12px; border-radius: 25px; outline: none; max-height: 100px; resize: none; font-family: inherit; }
+        .chat-send-btn { width: 45px; height: 45px; border-radius: 50%; background: var(--primary); color: white; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; box-shadow: 0 4px 10px rgba(108, 92, 231, 0.4); }
+        .chat-send-btn:active { transform: scale(0.9); }
+
+    </style>
+</head>
+<body>
+    
+    <!-- INITIAL BOOT LOADER -->
+    <div id="bootLoader">
+        <div class="boot-logo">CODLAP</div>
+        <div class="boot-bar">
+            <div class="boot-progress"></div>
+        </div>
+        <div style="color:#666; font-size:12px; margin-top:10px;">Initializing Studio...</div>
+    </div>
+
+    <div id="toastBox"><span id="toastIcon"></span> <span id="toastMsg"></span></div>
+    
+    <!-- OFFLINE OVERLAY -->
+    <div id="offlineOverlay">
+        <span class="material-icons offline-icon">wifi_off</span>
+        <div class="offline-text">No Internet Connection</div>
+    </div>
+    
+    <!-- LOADING OVERLAY -->
+    <div id="loadingOverlay">
+        <div class="spinner"></div>
+        <div id="loadingText" style="color:white; font-size:14px;">Loading...</div>
+    </div>
+
+    <!-- AUTHENTICATION -->
+    <div id="authPage">
+        <div class="auth-card">
+            <div class="auth-title">DevStore Studio</div>
+            <input type="email" id="emailInput" class="auth-input" placeholder="Email Address">
+            <input type="password" id="passInput" class="auth-input" placeholder="Password">
+            <button class="auth-btn" onclick="handleAuth()">Login / Signup</button>
+            <div class="toggle-text" onclick="toggleAuthMode()">New here? Create account</div>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="mainApp">
+        <div class="page-content">
+            <!-- Home -->
+            <div id="homeView" class="page-view active-view">
+                <div class="view-header">
+                    <h2 style="margin:0; color:var(--text-main);">App Store 🌍</h2>
+                    <div class="search-btn-icon" onclick="openSearchOverlay()">
+                        <span class="material-icons">search</span>
+                    </div>
+                </div>
+                
+                <div class="slider-wrapper">
+                    <div id="bannerSlider" class="banner-container"></div>
+                    <div id="sliderDots" class="slider-dots"></div>
+                </div>
+                <div id="publicAppList">
+                    <div style="text-align: center; color: var(--text-sub); margin-top: 20px;">Loading Apps...</div>
+                </div>
+            </div>
+
+            <!-- Editor -->
+            <div id="editorView" class="page-view">
+                <div class="view-header">
+                    <h2 style="margin:0; color:var(--text-main);">My Projects 📂</h2>
+                    <div class="search-btn-icon" onclick="openProjectSearch()">
+                        <span class="material-icons">search</span>
+                    </div>
+                </div>
+                <div id="myProjectList"></div>
+                <div class="fab-create" onclick="openCreateModal()"><span class="material-icons">add</span></div>
+            </div>
+
+            <!-- Profile -->
+            <div id="profileView" class="page-view" style="padding:0;">
+                <div class="profile-container">
+                    <div class="settings-icon-float" onclick="openSettingsModal()">
+                        <span class="material-icons">settings</span>
+                    </div>
+                    <img id="userBanner" class="profile-banner-img" src="" onerror="this.src='https://via.placeholder.com/600x200/2d2d3a/FFFFFF?text=No+Banner'">
+                    <div class="profile-header-content">
+                        <img id="userPic" src="https://via.placeholder.com/100" class="profile-pic" onerror="this.src='https://via.placeholder.com/100'">
+                        <div id="userName" class="profile-name">Loading...</div>
+                        <div id="userBio" class="profile-bio">No bio available.</div>
+                        
+                        <div class="profile-stats-row">
+                            <div class="p-stat">
+                                <div id="pFollowers" class="p-stat-val">0</div>
+                                <div class="p-stat-lbl">Followers</div>
+                            </div>
+                            <div class="p-stat">
+                                <div id="pFollowing" class="p-stat-val">0</div>
+                                <div class="p-stat-lbl">Following</div>
+                            </div>
+                        </div>
+
+                        <button class="btn-edit-pro" onclick="openProfileModal()">
+                            <span class="material-icons" style="font-size:18px;">edit</span> Edit Profile
+                        </button>
+                    </div>
+                </div>
+                
+                <div style="padding: 0 20px;">
+                    <h3 style="font-size: 16px; color: var(--text-sub); margin-bottom: 15px;">My Published Apps</h3>
+                    <div id="userPublishedList">
+                        <p style="font-size: 12px; color: var(--text-sub);">No apps published yet.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="switchTab('homeView', this)"><span class="material-icons">storefront</span>Home</div>
+            <div class="nav-item" onclick="switchTab('editorView', this)"><span class="material-icons">code</span>Editor</div>
+            <div class="nav-item" onclick="switchTab('profileView', this)"><span class="material-icons">person</span>Profile</div>
+        </div>
+    </div>
+
+    <!-- GLOBAL SEARCH OVERLAY -->
+    <div id="searchOverlay" class="search-overlay-full">
+        <div class="search-bar-container">
+            <span class="material-icons" onclick="closeSearchOverlay()" style="color:var(--text-main); cursor:pointer;">arrow_back</span>
+            <input type="text" id="searchInput" class="search-input" placeholder="Search apps..." onkeyup="performSearch()">
+            <span class="material-icons" style="color:var(--text-sub);">search</span>
+        </div>
+        <div id="searchResults" class="search-results-area">
+            <div style="text-align:center; color:var(--text-sub); margin-top:20px;">Type to search...</div>
+        </div>
+    </div>
+
+    <!-- PROJECT SEARCH -->
+    <div id="projectSearchOverlay" class="search-overlay-full">
+        <div class="search-bar-container">
+            <span class="material-icons" onclick="closeProjectSearch()" style="color:var(--text-main); cursor:pointer;">arrow_back</span>
+            <input type="text" id="projectSearchInput" class="search-input" placeholder="Search your projects..." onkeyup="performProjectSearch()">
+            <span class="material-icons" style="color:var(--text-sub);">search</span>
+        </div>
+        <div id="projectSearchResults" class="search-results-area"></div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settingsModal" class="modal fs-modal">
+        <div class="modal-box">
+            <div class="edit-header">
+                <span class="material-icons" onclick="closeModal('settingsModal')" style="cursor:pointer; font-size:28px;">arrow_back</span>
+                <span class="edit-title">Settings</span>
+            </div>
+            <div class="settings-list">
+                <div class="setting-item" onclick="toggleTheme()">
+                    <div class="st-left"><span class="material-icons st-icon">brightness_6</span><span>Dark / Light Theme</span></div>
+                    <span class="material-icons" style="color:var(--text-sub)">chevron_right</span>
+                </div>
+                <div class="setting-item" onclick="openAccountInfo()">
+                    <div class="st-left"><span class="material-icons st-icon">info</span><span>Account Information</span></div>
+                    <span class="material-icons" style="color:var(--text-sub)">chevron_right</span>
+                </div>
+                <div class="setting-item" onclick="openUpdateHistory()">
+                    <div class="st-left"><span class="material-icons st-icon">system_update</span><span>Check for Updates</span></div>
+                    <span class="material-icons" style="color:var(--text-sub)">chevron_right</span>
+                </div>
+                <!-- NEW DEVELOPER CONTACT OPTION -->
+                <div class="setting-item" onclick="openDeveloperContact()">
+                    <div class="st-left"><span class="material-icons st-icon">support_agent</span><span>Developer Contact</span></div>
+                    <span class="material-icons" style="color:var(--text-sub)">chevron_right</span>
+                </div>
+            </div>
+            <button class="btn-logout-full" onclick="logout()">
+                <span class="material-icons">logout</span> Logout
+            </button>
+        </div>
+    </div>
+
+    <!-- DEVELOPER CONTACT (CHAT) MODAL -->
+    <div id="devContactModal" class="search-overlay-full">
+        <div class="search-bar-container" style="justify-content:center; position:relative; background:var(--bg-card);">
+            <span class="material-icons" onclick="closeDeveloperContact()" style="color:var(--text-main); cursor:pointer; position:absolute; left:15px;">arrow_back</span>
+            <div style="display:flex; flex-direction:column; align-items:center;">
+                <span style="font-weight:bold; font-size:16px; color:var(--text-main);">Developer Support</span>
+                <span style="font-size:10px; color:var(--verified-color);">● Online</span>
+            </div>
+        </div>
+        <div class="chat-container">
+            <div id="chatHistory" class="chat-history">
+                <div style="text-align:center; color:var(--text-sub); margin-top:20px; font-size:12px;">Start a conversation with the developer...</div>
+            </div>
+            <div class="chat-input-area">
+                <textarea id="chatInput" class="chat-input" placeholder="Type a message..." rows="1"></textarea>
+                <button class="chat-send-btn" onclick="sendSupportMessage()">
+                    <span class="material-icons">send</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- UPDATE HISTORY FULL SCREEN -->
+    <div id="updateHistoryOverlay" class="search-overlay-full">
+        <div class="search-bar-container" style="justify-content:center; position:relative;">
+            <span class="material-icons" onclick="closeUpdateHistory()" style="color:var(--text-main); cursor:pointer; position:absolute; left:15px;">arrow_back</span>
+            <span style="font-weight:bold; font-size:18px; color:var(--text-main);">Update History</span>
+        </div>
+        <div id="updateListArea" class="search-results-area" style="padding-bottom:50px;">
+            <!-- Updates injected here -->
+        </div>
+    </div>
+
+    <!-- ACCOUNT INFO MODAL -->
+    <div id="accountInfoModal" class="modal fs-modal">
+        <div class="modal-box">
+            <div class="edit-header">
+                <span class="material-icons" onclick="closeModal('accountInfoModal')" style="cursor:pointer; font-size:28px;">arrow_back</span>
+                <span class="edit-title">Account Info</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:20px; margin-top:20px;">
+                <div class="edit-field-group">
+                    <label class="edit-label">Email Address</label>
+                    <input type="text" id="infoEmail" class="edit-input-lg" readonly>
+                </div>
+                <div class="edit-field-group">
+                    <label class="edit-label">Account Created</label>
+                    <input type="text" id="infoDate" class="edit-input-lg" readonly>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROFILE EDIT MODAL -->
+    <div id="profileModal" class="modal fs-modal">
+        <div class="modal-box">
+            <div class="edit-header">
+                <span class="material-icons" onclick="closeModal('profileModal')" style="cursor:pointer; font-size:28px;">arrow_back</span>
+                <span class="edit-title">Edit Profile</span>
+                <span class="material-icons" style="color:#00b894; cursor:pointer; font-size:28px;" onclick="updateProfile()">check</span>
+            </div>
+            
+            <div class="edit-field-group">
+                <label class="edit-label">Cover Banner</label>
+                <label class="modern-file-btn">
+                    <span class="material-icons">add_photo_alternate</span> Tap to Change Banner
+                    <input type="file" accept="image/*" style="display:none" onchange="handleImageUpload(this, 'editBannerUrl', 'bannerStatus', 'bannerOverlay')">
+                    <div id="bannerOverlay" class="uploading-overlay">
+                        <div class="mini-spinner"></div>
+                        <span>Uploading...</span>
+                    </div>
+                </label>
+                <input type="hidden" id="editBannerUrl">
+                <div id="bannerStatus" style="font-size:12px; color:#00b894; text-align:center;"></div>
+            </div>
+
+            <div class="edit-field-group">
+                <label class="edit-label">Profile Picture</label>
+                <label class="modern-file-btn">
+                    <span class="material-icons">account_circle</span> Tap to Change Photo
+                    <input type="file" accept="image/*" style="display:none" onchange="handleImageUpload(this, 'editPicUrl', 'picStatus', 'picOverlay')">
+                    <div id="picOverlay" class="uploading-overlay">
+                        <div class="mini-spinner"></div>
+                        <span>Uploading...</span>
+                    </div>
+                </label>
+                <input type="hidden" id="editPicUrl">
+                <div id="picStatus" style="font-size:12px; color:#00b894; text-align:center;"></div>
+            </div>
+
+            <div class="edit-field-group">
+                <label class="edit-label">Display Name</label>
+                <input type="text" id="editName" class="edit-input-lg" placeholder="Your Name">
+            </div>
+
+            <div class="edit-field-group">
+                <label class="edit-label">Bio / Description</label>
+                <textarea id="editBio" class="edit-input-lg" rows="3" maxlength="80" placeholder="Write something about yourself (Max 80 chars)..."></textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- APP DETAIL OVERLAY -->
+    <div id="appDetailOverlay">
+        <div class="detail-navbar">
+            <button class="btn-back" onclick="closeAppDetail()"><span class="material-icons" style="font-size: 28px;">arrow_back</span></button>
+            <div style="flex:1; text-align:center; font-weight:600; font-size:16px;">App Details</div>
+            <div style="width:30px;"></div>
+        </div>
+
+        <div class="detail-header-card">
+            <img id="dIcon" src="" class="detail-icon" onerror="this.src='https://via.placeholder.com/90'">
+            <div id="dTitle" class="detail-title">App Name</div>
+            
+            <div class="dev-row">
+                <img id="dDevPic" src="" class="dev-mini-pic" onerror="this.src='https://via.placeholder.com/30'">
+                <div id="dDevName" class="dev-name-link" onclick="goToDevProfile()">Dev Name</div>
+                <div id="dFollowBtn" class="btn-follow-sm" onclick="toggleFollowFromDetail()">Follow</div>
+            </div>
+
+            <!-- Social Stats -->
+            <div class="social-actions">
+                <div class="social-btn" id="btnLike" onclick="toggleLike()">
+                    <span class="material-symbols-rounded social-btn-icon" id="iconLike">favorite</span>
+                    <span class="social-label" id="lblLikeCount">0</span>
+                </div>
+                <div class="social-btn" style="cursor:default;">
+                    <span class="material-symbols-rounded social-btn-icon" style="color:var(--text-main);">visibility</span>
+                    <span class="social-label" id="dViews">0</span>
+                </div>
+                <div class="social-btn" style="cursor:default;">
+                    <span class="material-symbols-rounded social-btn-icon" style="color:var(--text-main);">calendar_month</span>
+                    <span class="social-label" id="dDate">--</span>
+                </div>
+            </div>
+
+            <button class="btn-open-app" onclick="launchAppFromDetail()">Open App</button>
+        </div>
+
+        <!-- Description -->
+        <div class="detail-section">
+            <div class="section-title">About this App</div>
+            <div id="dDesc" class="detail-desc-text"></div>
+        </div>
+
+        <!-- Rating Section Trigger -->
+        <div class="detail-section">
+            <div class="section-title">
+                <span>Rate & Review</span>
+                <span id="avgRatingDisplay" style="color:var(--star-active); font-size:14px;">★ 0.0</span>
+            </div>
+            <!-- Stars that open the new modal -->
+            <div class="rating-trigger-box">
+                <span class="material-icons trigger-star" onclick="openReviewModal(1)">star</span>
+                <span class="material-icons trigger-star" onclick="openReviewModal(2)">star</span>
+                <span class="material-icons trigger-star" onclick="openReviewModal(3)">star</span>
+                <span class="material-icons trigger-star" onclick="openReviewModal(4)">star</span>
+                <span class="material-icons trigger-star" onclick="openReviewModal(5)">star</span>
+            </div>
+            <div style="font-size:12px; color:var(--text-sub); text-align:center;">Tap stars to rate & read reviews</div>
+        </div>
+    </div>
+
+    <!-- NEW REVIEW MODAL (FULL PAGE) -->
+    <div id="reviewModal">
+        <div class="detail-navbar">
+            <button class="btn-back" onclick="closeReviewModal()"><span class="material-icons" style="font-size: 28px;">arrow_back</span></button>
+            <div style="flex:1; text-align:center; font-weight:600; font-size:16px;">Rate & Review</div>
+            <div style="width:30px;"></div>
+        </div>
+        <div class="review-modal-content">
+            <!-- Large Stars -->
+            <div class="big-star-display">
+                <span class="material-icons big-star" onclick="selectReviewStar(1)">star</span>
+                <span class="material-icons big-star" onclick="selectReviewStar(2)">star</span>
+                <span class="material-icons big-star" onclick="selectReviewStar(3)">star</span>
+                <span class="material-icons big-star" onclick="selectReviewStar(4)">star</span>
+                <span class="material-icons big-star" onclick="selectReviewStar(5)">star</span>
+            </div>
+
+            <!-- Telegram Style Input -->
+            <div class="tg-input-container">
+                <textarea id="reviewInput" class="tg-textarea" placeholder="Describe your experience (optional)"></textarea>
+                <button class="tg-send-btn" onclick="submitReview()">
+                    <span class="material-icons">send</span>
+                </button>
+            </div>
+
+            <!-- User Comments List -->
+            <h3 style="font-size:14px; color:var(--text-sub); margin-bottom:15px;">User Reviews</h3>
+            <div id="fullReviewList" class="review-list"></div>
+        </div>
+    </div>
+
+    <!-- DEVELOPER PROFILE OVERLAY -->
+    <div id="devProfileOverlay">
+        <div style="position:absolute; top:15px; left:15px; z-index:10;">
+            <button class="btn-back" onclick="closeDevProfile()" style="background:rgba(0,0,0,0.5); border-radius:50%; width:40px; height:40px; color:white;"><span class="material-icons">arrow_back</span></button>
+        </div>
+        <div class="dev-header-center">
+            <img id="publicDevBanner" src="" class="dev-banner-lg" onerror="this.src='https://via.placeholder.com/600x200/333/FFFFFF?text=No+Banner'">
+            <img id="publicDevPic" src="" class="dev-profile-pic-lg" onerror="this.src='https://via.placeholder.com/120'">
+            <div id="publicDevName" class="dev-profile-name-lg">Loading...</div>
+            <div id="publicDevBio" class="dev-bio-text"></div>
+            
+            <!-- Followers Count for Dev -->
+            <div class="profile-stats-row">
+                <div class="p-stat">
+                    <div id="pubDevFollowers" class="p-stat-val">0</div>
+                    <div class="p-stat-lbl">Followers</div>
+                </div>
+                <div class="p-stat">
+                    <div id="pubDevFollowing" class="p-stat-val">0</div>
+                    <div class="p-stat-lbl">Following</div>
+                </div>
+            </div>
+
+            <button id="publicFollowBtn" class="dev-follow-btn-lg" onclick="togglePublicDevFollow()">Follow</button>
+        </div>
+        <div class="section-title" style="margin: 20px 20px 10px 20px;">Apps by this Developer</div>
+        <div id="devAppList" style="padding: 0 20px 50px 20px;"></div>
+    </div>
+
+    <!-- FULL SCREEN EDITOR -->
+    <div id="codeEditorOverlay">
+        <div class="editor-top-bar">
+            <span class="material-icons" style="color: #ccc; cursor: pointer;" onclick="handleEditorBack()">arrow_back</span>
+            <span class="editor-title" id="editorTitle">Untitled</span>
+            <div class="btn-group">
+                <button class="btn-run-editor" onclick="runEditorCode()"><span class="material-icons" style="font-size:16px;">play_arrow</span> Run</button>
+                <button id="btnEditorAction" class="btn-publish" onclick="handleEditorAction()">Publish 🚀</button>
+            </div>
+        </div>
+        <textarea id="sourceCode" class="editor-area" placeholder="<html> Write your code here... </html>" oninput="autoSave()"></textarea>
+        
+        <!-- Symbol Toolbar -->
+        <div class="symbol-bar">
+            <div class="symbol-btn" onclick="insertAtCursor('{')">{</div>
+            <div class="symbol-btn" onclick="insertAtCursor('}')">}</div>
+            <div class="symbol-btn" onclick="insertAtCursor('(')">(</div>
+            <div class="symbol-btn" onclick="insertAtCursor(')')">)</div>
+            <div class="symbol-btn" onclick="insertAtCursor('[')">[</div>
+            <div class="symbol-btn" onclick="insertAtCursor(']')">]</div>
+            <div class="symbol-btn" onclick="insertAtCursor('<')">&lt;</div>
+            <div class="symbol-btn" onclick="insertAtCursor('>')">&gt;</div>
+            <div class="symbol-btn" onclick="insertAtCursor('=')">=</div>
+            <div class="symbol-btn" onclick="insertAtCursor('+')">+</div>
+            <div class="symbol-btn" onclick="insertAtCursor('-')">-</div>
+            <div class="symbol-btn" onclick="insertAtCursor('*')">*</div>
+            <div class="symbol-btn" onclick="insertAtCursor('/')">/</div>
+            <div class="symbol-btn" onclick="insertAtCursor(';')">;</div>
+            <div class="symbol-btn" onclick="insertAtCursor(':')">:</div>
+            <div class="symbol-btn" onclick="insertAtCursor('&quot;')">"</div>
+            <div class="symbol-btn" onclick="insertAtCursor('$')">$</div>
+            <div class="symbol-btn" onclick="insertAtCursor('!')">!</div>
+            <div class="symbol-btn" onclick="insertAtCursor('&')">&</div>
+            <div class="symbol-btn" onclick="insertAtCursor('|')">|</div>
+        </div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div id="previewOverlay">
+        <button class="close-fab" onclick="closePreview()"><span class="material-icons">close</span></button>
+        <iframe id="previewFrame"></iframe>
+    </div>
+
+    <!-- MODALS -->
+    <div id="createModal" class="modal">
+        <div class="modal-box">
+            <h3>Create Project</h3>
+            <input type="text" id="newProjName" class="modal-input" placeholder="Project Name">
+            <button class="modal-btn-ok" onclick="createProject()">Create</button>
+            <button onclick="closeModal('createModal')" style="background:none; border:none; color:var(--text-sub); margin-top:10px; width:100%;">Cancel</button>
+        </div>
+    </div>
+
+    <!-- REDESIGNED PROJECT OPTIONS MODAL -->
+    <div id="projectOptionModal" class="modal">
+        <div class="modal-box" style="padding: 30px;">
+            <div class="opt-card-body">
+                <h3 id="optModalTitle" style="margin:0 0 5px 0; color:var(--text-main);">Project Options</h3>
+                <p style="margin:0; color:var(--text-sub); font-size:12px;">Manage your project here</p>
+                <input type="hidden" id="optProjId">
+                <input type="hidden" id="optProjName">
+                
+                <div class="opt-btn-grid">
+                    <button class="opt-btn opt-btn-rename" onclick="renameProjectPrompt()">
+                        <span class="material-icons">edit</span> Rename
+                    </button>
+                    <button class="opt-btn opt-btn-delete" onclick="deleteProjectAction()">
+                        <span class="material-icons">delete</span> Delete
+                    </button>
+                </div>
+                <button onclick="closeModal('projectOptionModal')" style="background:none; border:none; color:var(--text-sub); margin-top:20px; width:100%;">Close Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PUBLISH MODAL -->
+    <div id="publishModal" class="modal">
+        <div class="modal-box">
+            <h3>Publish to Store</h3>
+            <input type="text" id="pubAppName" class="modal-input" readonly>
+            <label class="edit-label">App Icon</label>
+            <label class="modern-file-btn" style="padding:10px;">
+                <span class="material-icons" style="font-size:20px;">cloud_upload</span> Upload Icon (ImgBB)
+                <input type="file" id="pubIconFile" accept="image/*" style="display:none" onchange="handleImageUpload(this, 'pubIconUrl', 'pubIconStatus', 'pubIconOverlay')">
+                <div id="pubIconOverlay" class="uploading-overlay"><div class="mini-spinner"></div></div>
+            </label>
+            <input type="hidden" id="pubIconUrl">
+            <div id="pubIconStatus" style="font-size:10px; color:#00b894; text-align:center;"></div>
+            <textarea id="pubDesc" class="modal-input" placeholder="Description" rows="3" style="resize:none; font-family:sans-serif;"></textarea>
+            <button class="modal-btn-ok" onclick="publishApp()">Confirm Publish</button>
+            <button onclick="closeModal('publishModal')" style="background:none; border:none; color:var(--text-sub); margin-top:10px; width:100%;">Cancel</button>
+        </div>
+    </div>
+
+    <!-- EDIT PUBLISHED APP MODAL -->
+    <div id="editPublishedAppModal" class="modal">
+        <div class="modal-box">
+            <h3>Edit Published App</h3>
+            <input type="hidden" id="editPubAppId">
+            
+            <label class="edit-label">App Name</label>
+            <input type="text" id="editPubAppName" class="modal-input">
+            
+            <label class="edit-label">App Icon</label>
+            <label class="modern-file-btn" style="padding:10px;">
+                <span class="material-icons">cloud_upload</span> Change Icon
+                <input type="file" accept="image/*" style="display:none" onchange="handleImageUpload(this, 'editPubIconUrl', 'editPubIconStatus', 'editPubIconOverlay')">
+                <div id="editPubIconOverlay" class="uploading-overlay"><div class="mini-spinner"></div></div>
+            </label>
+            <input type="hidden" id="editPubIconUrl">
+            <div id="editPubIconStatus" style="font-size:10px; color:#00b894; text-align:center;"></div>
+
+            <label class="edit-label">Description</label>
+            <textarea id="editPubDesc" class="modal-input" rows="3"></textarea>
+
+            <button class="modal-btn-ok" style="background:var(--primary); display:flex; justify-content:center; align-items:center; gap:5px;" onclick="openEditPublishedCode()">
+                <span class="material-icons" style="font-size:16px;">code</span> Edit HTML
+            </button>
+            <input type="hidden" id="editPubCodeCache">
+
+            <button class="modal-btn-ok" onclick="saveEditedPublishedApp()">Update App</button>
+            <button onclick="closeModal('editPublishedAppModal')" style="background:none; border:none; color:var(--text-sub); margin-top:10px; width:100%;">Cancel</button>
+        </div>
+    </div>
+
+    <!-- UPDATE ALERT POPUP -->
+    <div id="updatePopup" class="modal">
+        <div class="modal-box update-popup-content">
+            <span class="material-icons" style="font-size:50px; color:var(--primary);">rocket_launch</span>
+            <div class="up-title">New Update Available!</div>
+            <div id="upPopupVer" class="up-version">v1.0</div>
+            <div id="upPopupDesc" class="up-desc"></div>
+            <button id="btnUpPopupDownload" class="btn-update-download">Download Update</button>
+            <button class="btn-update-skip" onclick="skipUpdate()">Skip for now</button>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+    <script>
+        // --- CONFIGURATION ---
+        const IMGBB_API_KEY = "d4c629ed866b8285163829c8a239050c"; 
+        
+        const firebaseConfig = {
+          apiKey: "AIzaSyBOuR2lM8LJcjGa4JWXR7tr2ZHHEQDN3x4",
+          authDomain: "devstore-baa70.firebaseapp.com",
+          projectId: "devstore-baa70",
+          storageBucket: "devstore-baa70.firebasestorage.app",
+          messagingSenderId: "306359602774",
+          appId: "1:306359602774:web:66670389721cdf83b075f7"
+        };
+
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        // FIX: Persistence disabled to prevent loading freeze
+        // firebase.firestore().enablePersistence({synchronizeTabs:true}).catch(console.error);
+
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        let currentUser = null;
+        let isSignup = false;
+        let currentProjectId = null;
+        let saveTimeout;
+        let currentViewingCode = "";
+        let currentViewingAppId = null;
+        let currentViewingDevId = null; 
+        let localProjects = {}; 
+        let cachedApps = [];
+        let isEditingPublishedApp = false;
+        let unsubscribeComments = null;
+        let currentRatingVal = 0; 
+        let unsubscribeChat = null; // For Support Chat
+
+        // --- INIT THEME ---
+        if(localStorage.getItem('theme') === 'light') { document.body.classList.add('light-mode'); }
+
+        // --- INITIAL BOOT LOADER TIMEOUT ---
+        // Safety timeout: Remove loader after 4 seconds (REDUCED FROM 8s) if Firebase hangs
+        setTimeout(() => {
+            const loader = document.getElementById('bootLoader');
+            if(loader) {
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 500);
+            }
+        }, 4000); // 4 Seconds Safety Timeout
+
+        // --- OFFLINE DETECTION ---
+        window.addEventListener('online', () => document.getElementById('offlineOverlay').style.display = 'none');
+        window.addEventListener('offline', () => document.getElementById('offlineOverlay').style.display = 'flex');
+
+        // UI Helpers
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toastBox');
+            document.getElementById('toastIcon').innerHTML = type === 'success' ? '✅' : '❌';
+            document.getElementById('toastMsg').innerText = msg;
+            toast.className = 'show ' + type;
+            setTimeout(() => { toast.className = toast.className.replace('show', ''); }, 3000);
+        }
+        function closeModal(id) { 
+            document.getElementById(id).style.display = 'none'; 
+            history.back(); // Correct history for modal close
+        }
+        // For internal use without triggering history back again
+        function _closeModalInternal(id) {
+            document.getElementById(id).style.display = 'none'; 
+        }
+
+        function getVerifiedBadge(isVerified) {
+            return isVerified ? `<span class="verified-badge" title="Verified Developer"><span class="material-icons">verified</span></span>` : '';
+        }
+
+        // --- AUTH & FAST LOAD ---
+        auth.onAuthStateChanged(user => {
+            // Remove Boot Loader when auth state is determined
+            const loader = document.getElementById('bootLoader');
+            if(loader) {
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 500);
+            }
+
+            if (user) {
+                currentUser = user;
+                document.getElementById('authPage').style.display = 'none';
+                document.getElementById('mainApp').style.display = 'flex';
+                // Loading screen is gone, load data FAST without delay
+                loadUserData();
+                loadBanners();
+                loadMyProjects();
+                loadPublicApps();
+                loadUserPublishedApps();
+                preloadAppsForSearch();
+                checkSystemUpdates(); // Check for app updates
+            } else {
+                document.getElementById('mainApp').style.display = 'none';
+                document.getElementById('authPage').style.display = 'flex'; 
+                _closeModalInternal('profileModal');
+                _closeModalInternal('settingsModal');
+            }
+        });
+
+        function handleAuth() {
+            const email = document.getElementById('emailInput').value;
+            const pass = document.getElementById('passInput').value;
+            if(!email || !pass) return showToast("Enter email & password", "error");
+
+            document.getElementById('loadingText').innerText = "Authenticating...";
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            
+            if(isSignup) {
+                auth.createUserWithEmailAndPassword(email, pass).then(cred => {
+                    // --- NEW FEATURES: DEFAULT BANNER & FIRST LETTER AVATAR ---
+                    const defaultBanner = "https://i.ibb.co/CpvsRjMw/9d394841f928869ab72aebca6f3b8611.jpg";
+                    // Generate avatar based on first letter of email
+                    const firstLetter = email.charAt(0).toUpperCase();
+                    const defaultPic = `https://ui-avatars.com/api/?name=${firstLetter}&background=random&color=fff&size=128`;
+
+                    return db.collection('users').doc(cred.user.uid).set({ 
+                        name: "New Dev", 
+                        photo: defaultPic, 
+                        email: email, 
+                        banner: defaultBanner, 
+                        bio: "Hello, I am a developer!",
+                        isVerified: false, 
+                        followers: [], following: []
+                    });
+                }).then(() => { 
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                    showToast("Account Created!"); 
+                }).catch(e => { 
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                    showToast(e.message, 'error'); 
+                });
+            } else {
+                auth.signInWithEmailAndPassword(email, pass).then(() => { 
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                    showToast("Welcome Back!"); 
+                }).catch(e => { 
+                    document.getElementById('loadingOverlay').style.display = 'none';
+                    showToast(e.message, 'error'); 
+                });
+            }
+        }
+        function toggleAuthMode() { isSignup = !isSignup; document.querySelector('.auth-btn').innerText = isSignup ? "Sign Up" : "Login"; document.querySelector('.toggle-text').innerText = isSignup ? "Login instead" : "Create account"; }
+        function logout() { auth.signOut(); }
+
+        // --- UPDATE SYSTEM LOGIC ---
+        function checkSystemUpdates() {
+            // Checks for the latest update
+            db.collection('app_updates').orderBy('timestamp', 'desc').limit(1).onSnapshot(snap => {
+                if(!snap.empty) {
+                    const data = snap.docs[0].data();
+                    const id = snap.docs[0].id;
+                    const lastSeen = localStorage.getItem('last_seen_update_id');
+                    
+                    // If it's a new update ID we haven't seen/skipped yet
+                    if(lastSeen !== id) {
+                        showUpdatePopup(data, id);
+                    }
+                }
+            });
+        }
+
+        function showUpdatePopup(data, docId) {
+            document.getElementById('upPopupVer').innerText = data.version || "New";
+            document.getElementById('upPopupDesc').innerText = data.desc || "Bug fixes and improvements.";
+            document.getElementById('btnUpPopupDownload').onclick = () => { window.location.href = data.link; };
+            
+            // Tag this update as current but allow skip
+            document.getElementById('updatePopup').setAttribute('data-id', docId);
+            document.getElementById('updatePopup').style.display = 'flex';
+        }
+
+        function skipUpdate() {
+            const id = document.getElementById('updatePopup').getAttribute('data-id');
+            if(id) localStorage.setItem('last_seen_update_id', id);
+            document.getElementById('updatePopup').style.display = 'none';
+        }
+
+        function openUpdateHistory() {
+            _closeModalInternal('settingsModal'); // Close settings but keep history consistent
+            pushHistoryState('updateHistory');
+            document.getElementById('updateHistoryOverlay').style.display = 'flex';
+            loadUpdateHistoryList();
+        }
+
+        function closeUpdateHistory() {
+            document.getElementById('updateHistoryOverlay').style.display = 'none';
+            history.back();
+        }
+
+        function loadUpdateHistoryList() {
+            const list = document.getElementById('updateListArea');
+            list.innerHTML = "<div style='text-align:center; color:var(--text-sub); margin-top:20px;'>Checking updates...</div>";
+            
+            db.collection('app_updates').orderBy('timestamp', 'desc').get().then(snap => {
+                list.innerHTML = "";
+                if(snap.empty) {
+                    list.innerHTML = "<div style='text-align:center; color:var(--text-sub); margin-top:20px;'>No updates found.</div>";
+                    return;
+                }
+                
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    const date = d.timestamp ? new Date(d.timestamp.toDate()).toLocaleDateString() : "Unknown Date";
+                    
+                    const div = document.createElement('div');
+                    div.className = 'update-card';
+                    div.innerHTML = `
+                        <div class="up-card-header">
+                            <span class="up-card-title">${d.title || "Update"}</span>
+                            <span class="up-card-ver">${d.version || "v?"}</span>
+                        </div>
+                        <div class="up-card-date">Released: ${date}</div>
+                        <div class="up-card-desc">${d.desc || "No description."}</div>
+                        <button class="btn-up-card-dl" onclick="window.location.href='${d.link}'">
+                            <span class="material-icons">download</span> Download
+                        </button>
+                    `;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        // --- DEVELOPER CONTACT (CHAT) SYSTEM ---
+        function openDeveloperContact() {
+            _closeModalInternal('settingsModal');
+            pushHistoryState('devContact');
+            document.getElementById('devContactModal').style.display = 'flex';
+            loadSupportChat();
+        }
+
+        function closeDeveloperContact() {
+            document.getElementById('devContactModal').style.display = 'none';
+            if(unsubscribeChat) unsubscribeChat();
+            history.back();
+        }
+
+        function loadSupportChat() {
+            const list = document.getElementById('chatHistory');
+            const uid = currentUser.uid;
+            
+            // Listen to subcollection: support_chats/{uid}/messages
+            unsubscribeChat = db.collection('support_chats').doc(uid).collection('messages')
+                .orderBy('timestamp', 'asc')
+                .onSnapshot(snap => {
+                    list.innerHTML = `<div style="text-align:center; color:var(--text-sub); margin-top:20px; font-size:12px;">Start a conversation with the developer...</div>`;
+                    if(!snap.empty) list.innerHTML = "";
+                    
+                    snap.forEach(doc => {
+                        const m = doc.data();
+                        const isMe = m.sender === 'user';
+                        const bubbleClass = isMe ? 'chat-right' : 'chat-left';
+                        const time = m.timestamp ? new Date(m.timestamp.toDate()).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '...';
+                        
+                        // Check if message is an image URL
+                        let content = m.text;
+                        if(detectImage(m.text)) {
+                            content = `<img src="${m.text}" class="chat-img-bubble" onclick="window.open(this.src, '_blank')">`;
+                        }
+
+                        const div = document.createElement('div');
+                        div.className = `chat-bubble ${bubbleClass}`;
+                        div.innerHTML = `
+                            ${content}
+                            <span class="chat-time">${time}</span>
+                        `;
+                        list.appendChild(div);
+                    });
+                    
+                    // Auto scroll to bottom
+                    list.scrollTop = list.scrollHeight;
+                });
+        }
+
+        function detectImage(url) {
+            return (url.match(/\.(jpeg|jpg|gif|png)$/) != null) || (url.startsWith('http') && url.includes('imgbb.com'));
+        }
+
+        function sendSupportMessage() {
+            const input = document.getElementById('chatInput');
+            const txt = input.value.trim();
+            if(!txt) return;
+
+            const uid = currentUser.uid;
+            
+            // Add user message
+            db.collection('support_chats').doc(uid).collection('messages').add({
+                text: txt,
+                sender: 'user',
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            
+            // Also create/update parent doc to notify admin (optional, for admin panel listing)
+            db.collection('support_chats').doc(uid).set({
+                lastMessage: txt,
+                lastUpdated: firebase.firestore.FieldValue.serverTimestamp(),
+                userName: currentUser.displayName || document.getElementById('userName').innerText,
+                userEmail: currentUser.email,
+                unread: true
+            }, { merge: true });
+
+            input.value = "";
+        }
+
+
+        // --- BACK BUTTON HANDLING (HISTORY API) ---
+        window.addEventListener('popstate', function(event) {
+            // Check visible overlays in reverse priority
+            const preview = document.getElementById('previewOverlay');
+            const appDetail = document.getElementById('appDetailOverlay');
+            const devProfile = document.getElementById('devProfileOverlay');
+            const editor = document.getElementById('codeEditorOverlay');
+            const reviewModal = document.getElementById('reviewModal');
+            const search = document.getElementById('searchOverlay');
+            const searchProj = document.getElementById('projectSearchOverlay');
+            const updateHist = document.getElementById('updateHistoryOverlay');
+            const devContact = document.getElementById('devContactModal');
+            
+            // Generic Modals
+            const modals = document.querySelectorAll('.modal');
+            let modalOpen = false;
+            modals.forEach(m => { if(m.style.display === 'flex') { m.style.display = 'none'; modalOpen = true; }});
+            if(modalOpen) return;
+
+            if (preview.style.display === 'block') {
+                preview.style.display = 'none';
+                return;
+            }
+            if (reviewModal.style.display === 'flex') {
+                reviewModal.style.display = 'none';
+                if(unsubscribeComments) unsubscribeComments();
+                return;
+            }
+            if (appDetail.style.display === 'flex') {
+                appDetail.style.display = 'none';
+                return;
+            }
+            if (devProfile.style.display === 'flex') {
+                devProfile.style.display = 'none';
+                return;
+            }
+            if (search.style.display === 'flex') {
+                search.style.display = 'none';
+                return;
+            }
+            if (searchProj.style.display === 'flex') {
+                searchProj.style.display = 'none';
+                return;
+            }
+            if (updateHist.style.display === 'flex') {
+                updateHist.style.display = 'none';
+                return;
+            }
+            if (devContact.style.display === 'flex') {
+                devContact.style.display = 'none';
+                if(unsubscribeChat) unsubscribeChat();
+                return;
+            }
+            if (editor.style.display === 'flex') {
+                editor.style.display = 'none';
+                return;
+            }
+        });
+
+        function pushHistoryState(id) {
+            window.history.pushState({view: id}, null, '');
+        }
+
+        // --- IMGBB UPLOAD ---
+        function handleImageUpload(input, targetHiddenId, statusId, overlayId) {
+            const file = input.files[0];
+            if (!file) return;
+            if(overlayId) document.getElementById(overlayId).classList.add('show');
+
+            const formData = new FormData();
+            formData.append("image", file);
+
+            fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: "POST", body: formData })
+            .then(response => response.json())
+            .then(result => {
+                if(overlayId) document.getElementById(overlayId).classList.remove('show');
+                if (result.success) {
+                    document.getElementById(targetHiddenId).value = result.data.url;
+                    if(statusId) document.getElementById(statusId).innerText = "Uploaded successfully!";
+                    showToast("Image Uploaded!");
+                } else {
+                    showToast("Upload failed", "error");
+                }
+            })
+            .catch(error => {
+                if(overlayId) document.getElementById(overlayId).classList.remove('show');
+                showToast("Upload Error", "error");
+            });
+        }
+
+        // --- SEARCH ---
+        function preloadAppsForSearch() {
+            db.collection('published_apps').limit(100).get().then(snap => {
+                cachedApps = [];
+                snap.forEach(doc => { cachedApps.push({id: doc.id, ...doc.data()}); });
+            });
+        }
+        function openSearchOverlay() { 
+            pushHistoryState('search');
+            document.getElementById('searchOverlay').style.display = 'flex'; 
+            document.getElementById('searchInput').focus(); 
+        }
+        function closeSearchOverlay() { 
+            document.getElementById('searchOverlay').style.display = 'none'; 
+            document.getElementById('searchInput').value = ""; 
+            document.getElementById('searchResults').innerHTML = "<div style='text-align:center;color:var(--text-sub);margin-top:20px;'>Type to search...</div>"; 
+            history.back();
+        }
+        function performSearch() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            const list = document.getElementById('searchResults');
+            if(query.length < 1) { list.innerHTML = "<div style='text-align:center;color:var(--text-sub);margin-top:20px;'>Type to search...</div>"; return; }
+            const results = cachedApps.filter(app => app.appName.toLowerCase().includes(query));
+            list.innerHTML = "";
+            if(results.length === 0) list.innerHTML = "<div style='text-align:center;color:var(--text-sub);'>No apps found.</div>";
+            else results.forEach(d => { appendStoreCard(list, d, d.id, true); });
+        }
+        function appendStoreCard(container, d, id, isSearch=false) {
+            const div = document.createElement('div');
+            div.className = 'store-card';
+            div.onclick = () => { if(isSearch) _closeModalInternal('searchOverlay'); openAppDetail(id, d); };
+            const rating = d.ratingCount > 0 ? (d.ratingSum / d.ratingCount).toFixed(1) : "New";
+            div.innerHTML = `
+                <img src="${d.icon}" class="store-icon" onerror="this.src='https://via.placeholder.com/55'">
+                <div class="store-info">
+                    <div class="store-title">${d.appName}</div>
+                    <div class="store-desc">${d.desc}</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+                        <span style="font-size:11px;color:var(--primary);">By ${d.devName} ${d.devVerified ? getVerifiedBadge(true) : ''}</span>
+                        <span class="rating-badge-sm">★ ${rating}</span>
+                    </div>
+                </div>`;
+            container.appendChild(div);
+        }
+
+        // --- PROJECTS ---
+        function openProjectSearch() { 
+            pushHistoryState('projectSearch');
+            document.getElementById('projectSearchOverlay').style.display = 'flex'; 
+            document.getElementById('projectSearchInput').focus(); 
+        }
+        function closeProjectSearch() { 
+            document.getElementById('projectSearchOverlay').style.display = 'none'; 
+            document.getElementById('projectSearchInput').value = ""; 
+            document.getElementById('projectSearchResults').innerHTML = ""; 
+            history.back();
+        }
+        function performProjectSearch() {
+            const query = document.getElementById('projectSearchInput').value.toLowerCase().trim();
+            const list = document.getElementById('projectSearchResults');
+            const projectArray = Object.values(localProjects);
+            const results = projectArray.filter(p => p.name.toLowerCase().includes(query));
+            list.innerHTML = "";
+            if(results.length === 0 && query.length > 0) list.innerHTML = "<div style='text-align:center;color:var(--text-sub);'>No projects found.</div>";
+            else results.forEach(p => {
+                const div = document.createElement('div'); div.className = 'store-card'; div.style.padding = '15px';
+                div.onclick = () => { _closeModalInternal('projectSearchOverlay'); openEditorFromCache(p.id); };
+                div.innerHTML = `<div style="width:40px;height:40px;background:#333;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-right:15px;color:var(--primary);font-weight:bold;">&lt;/&gt;</div>
+                    <div class="store-info"><div class="store-title">${p.name}</div><div class="store-desc">Last updated: ${p.lastUpdated ? new Date(p.lastUpdated.seconds*1000).toLocaleDateString() : 'Just now'}</div></div>`;
+                list.appendChild(div);
+            });
+        }
+        function openCreateModal() { document.getElementById('createModal').style.display = 'flex'; pushHistoryState('modal'); }
+        function createProject() {
+            const name = document.getElementById('newProjName').value.trim();
+            if(!name) return showToast("Name required", 'error');
+            const code = `<!DOCTYPE html>\n<html>\n<body style="text-align:center; padding:50px; font-family:sans-serif;">\n  <h1>${name}</h1>\n  <p>Start coding!</p>\n</body>\n</html>`;
+            db.collection('projects').add({ uid: currentUser.uid, name: name, code: code, lastUpdated: firebase.firestore.FieldValue.serverTimestamp() })
+            .then(() => { showToast("Created!"); closeModal('createModal'); document.getElementById('newProjName').value=""; });
+        }
+        function loadMyProjects() {
+            const list = document.getElementById('myProjectList');
+            db.collection('projects').where('uid', '==', currentUser.uid).onSnapshot(snap => {
+                list.innerHTML = ""; localProjects = {};
+                if(snap.empty) return list.innerHTML = "<p style='text-align:center;color:var(--text-sub);'>No projects.</p>";
+                let projects = []; snap.forEach(d => projects.push({id: d.id, ...d.data()}));
+                projects.sort((a,b) => b.lastUpdated?.seconds - a.lastUpdated?.seconds);
+                projects.forEach(p => {
+                    localProjects[p.id] = p;
+                    const div = document.createElement('div'); div.className = 'project-item';
+                    div.innerHTML = `<div class="project-name-area" onclick="openEditorFromCache('${p.id}')">${p.name}</div><span class="material-icons project-edit-icon" onclick="openProjectOptions('${p.id}', '${p.name}')">edit</span>`;
+                    list.appendChild(div);
+                });
+            });
+        }
+        function openProjectOptions(id, name) { document.getElementById('optProjId').value = id; document.getElementById('optProjName').value = name; document.getElementById('optModalTitle').innerText = name; document.getElementById('projectOptionModal').style.display = 'flex'; pushHistoryState('modal'); }
+        function renameProjectPrompt() { const id = document.getElementById('optProjId').value; const newName = prompt("Enter new name:", document.getElementById('optProjName').value); if(newName) db.collection('projects').doc(id).update({ name: newName }).then(() => { showToast("Renamed!"); closeModal('projectOptionModal'); }); }
+        function deleteProjectAction() { if(confirm("Delete project?")) db.collection('projects').doc(document.getElementById('optProjId').value).delete().then(() => { showToast("Deleted!"); closeModal('projectOptionModal'); }); }
+
+        // --- EDITOR & PUBLISH ---
+        function openEditorFromCache(id) { const project = localProjects[id]; if(project) { isEditingPublishedApp = false; openEditor(id, project.name, project.code, "Publish 🚀"); } }
+        function openEditor(id, name, code, btnText) { 
+            pushHistoryState('editor');
+            currentProjectId = id; 
+            document.getElementById('editorTitle').innerText = name; 
+            document.getElementById('sourceCode').value = code; 
+            document.getElementById('btnEditorAction').innerText = btnText; 
+            document.getElementById('codeEditorOverlay').style.display = 'flex'; 
+        }
+        function handleEditorBack() { 
+            // Manual Back Logic to coordinate with History
+            history.back(); 
+            // Logic handled in popstate
+            if(isEditingPublishedApp) {
+                // Wait for history pop then reopen modal
+                setTimeout(() => { document.getElementById('editPublishedAppModal').style.display = 'flex'; }, 50);
+            }
+        }
+        function handleEditorAction() { if(isEditingPublishedApp) { document.getElementById('editPubCodeCache').value = document.getElementById('sourceCode').value; document.getElementById('codeEditorOverlay').style.display = 'none'; history.back(); setTimeout(() => document.getElementById('editPublishedAppModal').style.display = 'flex', 50); showToast("Code updated in draft!"); } else { openPublishModal(); } }
+        function autoSave() { if(isEditingPublishedApp) return; clearTimeout(saveTimeout); saveTimeout = setTimeout(() => { const code = document.getElementById('sourceCode').value; if(currentProjectId) db.collection('projects').doc(currentProjectId).update({ code: code, lastUpdated: firebase.firestore.FieldValue.serverTimestamp() }); }, 1000); }
+        
+        function runEditorCode() { 
+            const code = document.getElementById('sourceCode').value; 
+            
+            // SECURITY CHECK REMOVED AS REQUESTED
+
+            pushHistoryState('preview');
+            document.getElementById('previewOverlay').style.display = 'block'; 
+            const frame = document.getElementById('previewFrame'); 
+            frame.contentWindow.document.open(); 
+            frame.contentWindow.document.write(code); 
+            frame.contentWindow.document.close(); 
+        }
+
+        // --- SYMBOL INSERTION ---
+        function insertAtCursor(myValue) {
+            const myField = document.getElementById('sourceCode');
+            if (document.selection) {
+                myField.focus();
+                sel = document.selection.createRange();
+                sel.text = myValue;
+            } else if (myField.selectionStart || myField.selectionStart == '0') {
+                var startPos = myField.selectionStart;
+                var endPos = myField.selectionEnd;
+                myField.value = myField.value.substring(0, startPos) + myValue + myField.value.substring(endPos, myField.value.length);
+                myField.focus();
+                myField.selectionStart = startPos + myValue.length;
+                myField.selectionEnd = startPos + myValue.length;
+            } else {
+                myField.value += myValue;
+            }
+            autoSave();
+        }
+
+        function openPublishModal() { 
+            const code = document.getElementById('sourceCode').value;
+             // SECURITY CHECK REMOVED AS REQUESTED
+
+            pushHistoryState('modal');
+            document.getElementById('pubAppName').value = document.getElementById('editorTitle').innerText; 
+            document.getElementById('pubIconUrl').value = ""; 
+            document.getElementById('pubIconStatus').innerText = ""; 
+            document.getElementById('publishModal').style.display = 'flex'; 
+        }
+        function publishApp() {
+            const name = document.getElementById('pubAppName').value; const icon = document.getElementById('pubIconUrl').value; const desc = document.getElementById('pubDesc').value; const code = document.getElementById('sourceCode').value;
+            if(!icon) return showToast("Upload icon", "error");
+            
+            db.collection('users').doc(currentUser.uid).get().then(uDoc => {
+                const isVerified = uDoc.data().isVerified || false;
+                db.collection('published_apps').add({
+                    appName: name, icon: icon, desc: desc, code: code,
+                    devName: document.getElementById('userName').innerText, devId: currentUser.uid, devVerified: isVerified,
+                    views: 0, likes: [], ratingSum: 0, ratingCount: 0,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                }).then(() => { showToast("Published!"); closeModal('publishModal'); preloadAppsForSearch(); });
+            });
+        }
+
+        // --- PUBLIC APPS ---
+        function loadBanners() {
+            db.collection('banners').orderBy('timestamp', 'desc').onSnapshot(snap => {
+                const c = document.getElementById('bannerSlider'); const d = document.getElementById('sliderDots'); c.innerHTML=""; d.innerHTML="";
+                if(snap.empty) { document.querySelector('.slider-wrapper').style.display='none'; return; }
+                document.querySelector('.slider-wrapper').style.display='block';
+                let idx=0; snap.forEach(doc => { const img=document.createElement('img'); img.className='banner-item'; img.src=doc.data().imageUrl; c.appendChild(img); const dot=document.createElement('div'); dot.className=idx===0?'dot active':'dot'; d.appendChild(dot); idx++; });
+                startAutoScroll(idx);
+            });
+        }
+        let bannerInterval; function startAutoScroll(cnt) { if(bannerInterval) clearInterval(bannerInterval); const c=document.getElementById('bannerSlider'); const ds=document.querySelectorAll('.dot'); let cur=0; bannerInterval=setInterval(()=>{ cur++; if(cur>=cnt) cur=0; c.scrollLeft=cur*c.offsetWidth; ds.forEach(e=>e.classList.remove('active')); if(ds[cur]) ds[cur].classList.add('active'); }, 3000); }
+        function loadPublicApps() {
+            const list = document.getElementById('publicAppList');
+            db.collection('published_apps').orderBy('timestamp', 'desc').limit(20).onSnapshot(snap => {
+                list.innerHTML = "";
+                snap.forEach(doc => { appendStoreCard(list, doc.data(), doc.id); });
+            });
+        }
+
+        // --- APP DETAILS ---
+        function openAppDetail(id, data) {
+            pushHistoryState('detail');
+            currentViewingAppId = id; 
+            currentViewingCode = data.code;
+            currentViewingDevId = data.devId; 
+
+            document.getElementById('dIcon').src = data.icon || "https://via.placeholder.com/90";
+            document.getElementById('dTitle').innerHTML = data.appName; 
+            document.getElementById('dDevName').innerHTML = data.devName + (data.devVerified ? getVerifiedBadge(true) : '');
+            
+            db.collection('users').doc(data.devId).get().then(snap => {
+                if(snap.exists) document.getElementById('dDevPic').src = snap.data().photo || "https://via.placeholder.com/30";
+            });
+
+            document.getElementById('dDesc').innerText = data.desc;
+            document.getElementById('dViews').innerText = data.views || 0;
+            document.getElementById('dDate').innerText = data.timestamp ? new Date(data.timestamp.toDate()).toLocaleDateString() : "--";
+            
+            const likes = data.likes || [];
+            document.getElementById('lblLikeCount').innerText = likes.length;
+            if(likes.includes(currentUser.uid)) {
+                document.getElementById('btnLike').classList.add('active');
+                document.getElementById('iconLike').innerText = "favorite";
+            } else {
+                document.getElementById('btnLike').classList.remove('active');
+                document.getElementById('iconLike').innerText = "favorite_border";
+            }
+
+            const avg = data.ratingCount > 0 ? (data.ratingSum / data.ratingCount).toFixed(1) : "0.0";
+            document.getElementById('avgRatingDisplay').innerText = `★ ${avg} (${data.ratingCount})`;
+            
+            checkFollowStatus(data.devId, 'dFollowBtn');
+            document.getElementById('appDetailOverlay').style.display = 'flex';
+        }
+
+        function closeAppDetail() { 
+            // Trigger history back to close
+            history.back();
+        }
+
+        function launchAppFromDetail() {
+            if(currentViewingAppId) db.collection('published_apps').doc(currentViewingAppId).update({ views: firebase.firestore.FieldValue.increment(1) });
+            pushHistoryState('preview');
+            // NO LOADING OVERLAY HERE AS REQUESTED
+            document.getElementById('previewOverlay').style.display = 'block';
+            const frame = document.getElementById('previewFrame');
+            frame.contentWindow.document.open(); frame.contentWindow.document.write(currentViewingCode); frame.contentWindow.document.close();
+        }
+        function closePreview() { 
+            history.back();
+        }
+        
+        // --- SOCIAL ---
+        function toggleLike() {
+            if(!currentViewingAppId) return;
+            const btn = document.getElementById('btnLike');
+            const icon = document.getElementById('iconLike');
+            const isLiked = btn.classList.contains('active');
+            if(isLiked) {
+                btn.classList.remove('active'); icon.innerText="favorite_border";
+                db.collection('published_apps').doc(currentViewingAppId).update({ likes: firebase.firestore.FieldValue.arrayRemove(currentUser.uid) });
+            } else {
+                btn.classList.add('active'); icon.innerText="favorite";
+                db.collection('published_apps').doc(currentViewingAppId).update({ likes: firebase.firestore.FieldValue.arrayUnion(currentUser.uid) });
+            }
+        }
+
+        // --- NEW REVIEW SYSTEM ---
+        function openReviewModal(startStars) {
+            pushHistoryState('modal');
+            currentRatingVal = startStars;
+            document.getElementById('reviewModal').style.display = 'flex';
+            updateReviewStarsUI(startStars);
+            loadFullComments(currentViewingAppId); // Load comments when modal opens
+        }
+
+        function closeReviewModal() {
+            history.back();
+        }
+
+        function selectReviewStar(n) {
+            currentRatingVal = n;
+            updateReviewStarsUI(n);
+        }
+
+        function updateReviewStarsUI(n) {
+            const stars = document.querySelectorAll('.big-star');
+            stars.forEach((s, index) => {
+                if(index < n) s.classList.add('active');
+                else s.classList.remove('active');
+            });
+        }
+
+        function submitReview() {
+            const txt = document.getElementById('reviewInput').value.trim();
+            // Rating is currentRatingVal
+            if(currentRatingVal === 0) return showToast("Please tap a star to rate", "error");
+            
+            // Update App Rating Stats
+            db.collection('published_apps').doc(currentViewingAppId).update({
+                ratingSum: firebase.firestore.FieldValue.increment(currentRatingVal),
+                ratingCount: firebase.firestore.FieldValue.increment(1)
+            });
+
+            // Post Comment if text exists (or just a rating entry)
+            db.collection('users').doc(currentUser.uid).get().then(uDoc => {
+                const uData = uDoc.data();
+                db.collection('published_apps').doc(currentViewingAppId).collection('comments').add({
+                   userId: currentUser.uid,
+                   userName: uData.name,
+                   userPhoto: uData.photo,
+                   userVerified: uData.isVerified || false,
+                   text: txt, // Can be empty if just rating
+                   rating: currentRatingVal, // Store rating with comment
+                   timestamp: firebase.firestore.FieldValue.serverTimestamp()
+               }).then(() => {
+                   document.getElementById('reviewInput').value = "";
+                   showToast("Review Posted!");
+               });
+            });
+        }
+
+        function loadFullComments(appId) {
+            const list = document.getElementById('fullReviewList');
+            list.innerHTML = `<div style="text-align:center;font-size:12px;color:var(--text-sub);">Loading reviews...</div>`;
+            
+            unsubscribeComments = db.collection('published_apps').doc(appId).collection('comments')
+                .orderBy('timestamp', 'desc').limit(30)
+                .onSnapshot(snap => {
+                    list.innerHTML = "";
+                    if(snap.empty) { list.innerHTML = `<div style="text-align:center;font-size:12px;color:var(--text-sub);">No reviews yet.</div>`; return; }
+                    
+                    snap.forEach(doc => {
+                        const c = doc.data();
+                        let stars = "";
+                        if(c.rating) {
+                            for(let i=0; i<c.rating; i++) stars += "★";
+                        }
+
+                        const div = document.createElement('div');
+                        div.className = 'review-item';
+                        div.innerHTML = `
+                            <img src="${c.userPhoto || 'https://via.placeholder.com/40'}" class="r-avatar">
+                            <div class="r-content">
+                                <div class="r-header">
+                                    <div class="r-name">${c.userName} ${c.userVerified ? getVerifiedBadge(true) : ''}</div>
+                                    <div class="r-date">${c.timestamp ? new Date(c.timestamp.toDate()).toLocaleDateString() : 'Now'}</div>
+                                </div>
+                                ${c.rating ? `<div class="r-star-small">${stars}</div>` : ''}
+                                ${c.text ? `<div class="r-text">${c.text}</div>` : ''}
+                            </div>
+                        `;
+                        list.appendChild(div);
+                    });
+                });
+        }
+
+        // --- FOLLOW SYSTEM ---
+        function checkFollowStatus(targetUid, btnId) {
+            if(targetUid === currentUser.uid) { document.getElementById(btnId).style.display='none'; return; }
+            document.getElementById(btnId).style.display='block';
+            db.collection('users').doc(currentUser.uid).get().then(doc => {
+                const following = doc.data().following || [];
+                updateFollowBtnUI(btnId, following.includes(targetUid));
+            });
+        }
+        function updateFollowBtnUI(btnId, isFollowing) {
+            const btn = document.getElementById(btnId);
+            if(isFollowing) {
+                btn.innerText = "Following";
+                btn.classList.add('following');
+            } else {
+                btn.innerText = "Follow";
+                btn.classList.remove('following');
+            }
+        }
+        function toggleFollowFromDetail() { handleFollowToggle(currentViewingDevId, 'dFollowBtn'); }
+        function togglePublicDevFollow() { handleFollowToggle(window.currentPublicDevId, 'publicFollowBtn'); }
+
+        function handleFollowToggle(targetUid, btnId) {
+            if(!targetUid || targetUid === currentUser.uid) return;
+            const btn = document.getElementById(btnId);
+            const isFollowing = btn.classList.contains('following');
+            const myRef = db.collection('users').doc(currentUser.uid);
+            const targetRef = db.collection('users').doc(targetUid);
+            if(isFollowing) {
+                myRef.update({ following: firebase.firestore.FieldValue.arrayRemove(targetUid) });
+                targetRef.update({ followers: firebase.firestore.FieldValue.arrayRemove(currentUser.uid) });
+                updateFollowBtnUI(btnId, false);
+                // Optimistic UI update for numbers if on profile page
+                if(btnId === 'publicFollowBtn') {
+                    const el = document.getElementById('pubDevFollowers');
+                    el.innerText = Math.max(0, parseInt(el.innerText) - 1);
+                }
+            } else {
+                myRef.update({ following: firebase.firestore.FieldValue.arrayUnion(targetUid) });
+                targetRef.update({ followers: firebase.firestore.FieldValue.arrayUnion(currentUser.uid) });
+                updateFollowBtnUI(btnId, true);
+                if(btnId === 'publicFollowBtn') {
+                    const el = document.getElementById('pubDevFollowers');
+                    el.innerText = parseInt(el.innerText) + 1;
+                }
+            }
+        }
+        function goToDevProfile() { 
+            // Close detail first (handled by pushstate logic, we push new state)
+            openDeveloperProfile(currentViewingDevId); 
+        }
+
+        // --- DEV PROFILE & STATS ---
+        function openDeveloperProfile(devId) {
+            pushHistoryState('devProfile');
+            window.currentPublicDevId = devId; 
+            document.getElementById('devProfileOverlay').style.display = 'flex';
+            document.getElementById('publicDevName').innerHTML = "Loading...";
+            
+            db.collection('users').doc(devId).get().then(doc => {
+                if(doc.exists) {
+                    const u = doc.data();
+                    document.getElementById('publicDevName').innerHTML = u.name + (u.isVerified ? getVerifiedBadge(true) : '');
+                    document.getElementById('publicDevBio').innerText = u.bio || "No bio.";
+                    document.getElementById('publicDevPic').src = u.photo || "https://via.placeholder.com/120";
+                    document.getElementById('publicDevBanner').src = u.banner || "https://via.placeholder.com/600x200/333/FFFFFF?text=No+Banner";
+                    
+                    // Show Followers/Following Count for this dev
+                    document.getElementById('pubDevFollowers').innerText = (u.followers ? u.followers.length : 0);
+                    document.getElementById('pubDevFollowing').innerText = (u.following ? u.following.length : 0);
+
+                    checkFollowStatus(devId, 'publicFollowBtn');
+                }
+            });
+
+            db.collection('published_apps').where('devId', '==', devId).get().then(snap => {
+                const list = document.getElementById('devAppList'); list.innerHTML = "";
+                if(snap.empty) { list.innerHTML = "<p style='text-align:center; color:var(--text-sub);'>No public apps.</p>"; return; }
+                snap.forEach(doc => { appendStoreCard(list, doc.data(), doc.id); });
+            });
+        }
+        function closeDevProfile() { 
+            history.back();
+        }
+
+        // --- USER PROFILE & SETTINGS ---
+        function loadUserData() {
+            db.collection('users').doc(currentUser.uid).onSnapshot(d => {
+                if(d.exists) {
+                    const data = d.data();
+                    document.getElementById('userName').innerHTML = data.name + (data.isVerified ? getVerifiedBadge(true) : '');
+                    document.getElementById('userPic').src = data.photo || "https://via.placeholder.com/100";
+                    document.getElementById('userBio').innerText = data.bio || "No bio added.";
+                    document.getElementById('userBanner').src = data.banner || "https://via.placeholder.com/600x200/2d2d3a/FFFFFF?text=No+Banner";
+                    document.getElementById('pFollowers').innerText = data.followers ? data.followers.length : 0;
+                    document.getElementById('pFollowing').innerText = data.following ? data.following.length : 0;
+                }
+            });
+        }
+        function loadUserPublishedApps() {
+            const list = document.getElementById('userPublishedList');
+            db.collection('published_apps').where('devId', '==', currentUser.uid).onSnapshot(snap => {
+                list.innerHTML = "";
+                if(snap.empty) return list.innerHTML = "<p style='font-size:12px;color:var(--text-sub);'>No apps published.</p>";
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    const div = document.createElement('div'); div.className = 'store-card'; div.style.cursor = 'default'; div.style.marginBottom = "10px";
+                    div.innerHTML = `
+                        <img src="${d.icon}" class="store-icon" onerror="this.src='https://via.placeholder.com/50'">
+                        <div class="store-info">
+                            <div class="store-title">${d.appName}</div>
+                            <div class="store-desc" style="color:var(--verified-color); font-size:11px;">Views: ${d.views || 0} • Likes: ${d.likes?d.likes.length:0}</div>
+                        </div>
+                        <div class="pub-actions-right">
+                            <div class="btn-action-icon" style="color:#ff7675; cursor:pointer;" onclick="deletePublishedApp('${doc.id}')"><span class="material-icons" style="font-size:20px;">delete</span></div>
+                        </div>`;
+                    list.appendChild(div);
+                });
+            });
+        }
+        function deletePublishedApp(id) { if(confirm("Delete app?")) db.collection('published_apps').doc(id).delete().then(()=>showToast("Deleted!")); }
+        function openProfileModal() { document.getElementById('profileModal').style.display = 'flex'; pushHistoryState('modal'); document.getElementById('editName').value = document.getElementById('userName').innerText.replace('verified', '').trim(); document.getElementById('editBio').value = document.getElementById('userBio').innerText; document.getElementById('editPicUrl').value = document.getElementById('userPic').src; document.getElementById('editBannerUrl').value = document.getElementById('userBanner').src; document.getElementById('picStatus').innerText = ""; document.getElementById('bannerStatus').innerText = ""; }
+        function updateProfile() {
+            const name = document.getElementById('editName').value; const bio = document.getElementById('editBio').value; const pic = document.getElementById('editPicUrl').value; const banner = document.getElementById('editBannerUrl').value;
+            document.getElementById('loadingText').innerText = "Updating Profile..."; document.getElementById('loadingOverlay').style.display = 'flex';
+            db.collection('users').doc(currentUser.uid).update({ name: name, bio: bio, photo: pic, banner: banner }).then(() => { document.getElementById('loadingOverlay').style.display = 'none'; showToast("Updated!"); closeModal('profileModal'); });
+        }
+        function openSettingsModal() { document.getElementById('settingsModal').style.display = 'flex'; pushHistoryState('modal'); }
+        function toggleTheme() { document.body.classList.toggle('light-mode'); localStorage.setItem('theme', document.body.classList.contains('light-mode') ? 'light' : 'dark'); showToast("Theme Updated"); }
+        function openAccountInfo() { if(!currentUser) return; const dateObj = new Date(currentUser.metadata.creationTime); document.getElementById('infoEmail').value = currentUser.email; document.getElementById('infoDate').value = dateObj.toLocaleDateString(); document.getElementById('accountInfoModal').style.display = 'flex'; pushHistoryState('modal'); }
+        function openEditPublishedCode() { 
+            document.getElementById('editPublishedAppModal').style.display = 'none'; 
+            isEditingPublishedApp = true; 
+            const code = document.getElementById('editPubCodeCache').value; 
+            // openEditor pushes its own state
+            openEditor(null, "Editing App HTML", code, "OK"); 
+        }
+        function saveEditedPublishedApp() {
+            const id = document.getElementById('editPubAppId').value; const name = document.getElementById('editPubAppName').value; const icon = document.getElementById('editPubIconUrl').value; const desc = document.getElementById('editPubDesc').value; const code = document.getElementById('editPubCodeCache').value;
+            document.getElementById('loadingText').innerText = "Updating App..."; document.getElementById('loadingOverlay').style.display = 'flex';
+            db.collection('published_apps').doc(id).update({ appName: name, icon: icon, desc: desc, code: code }).then(() => { document.getElementById('loadingOverlay').style.display = 'none'; showToast("App Updated!"); closeModal('editPublishedAppModal'); preloadAppsForSearch(); }).catch(err => { document.getElementById('loadingOverlay').style.display = 'none'; showToast("Error updating", "error"); });
+        }
+
+        // --- NAVIGATION ---
+        function switchTab(viewId, nav) {
+            document.querySelectorAll('.page-view').forEach(e => e.classList.remove('active-view'));
+            document.getElementById(viewId).classList.add('active-view');
+            document.querySelectorAll('.nav-item').forEach(e => e.classList.remove('active'));
+            nav.classList.add('active');
+        }
+    </script>
+</body>
+</html>
